@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crime Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0a0c10;
+  --bg2:      #0f1218;
+  --bg3:      #141820;
+  --border:   #1e2530;
+  --accent:   #e63946;
+  --accent2:  #f4a261;
+  --blue:     #457b9d;
+  --green:    #2a9d8f;
+  --text:     #c8d0dc;
+  --text2:    #6b7585;
+  --text3:    #8d99ae;
+  --white:    #edf2f4;
+  --mono:     'Share Tech Mono', monospace;
+  --sans:     'Barlow', sans-serif;
+  --display:  'Rajdhani', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; overflow-x: hidden; }
+
+/* SCANLINE overlay */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.07) 2px, rgba(0,0,0,.07) 4px);
+}
+
+/* ── CONNECTION SCREEN ── */
+#connect-screen {
+  position: fixed; inset: 0; z-index: 1000; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+}
+.connect-box {
+  width: 420px; border: 1px solid var(--accent); padding: 40px;
+  background: var(--bg2); position: relative;
+}
+.connect-box::before {
+  content: ''; position: absolute; top: -1px; left: 40px; right: 40px; height: 3px;
+  background: var(--accent);
+}
+.connect-box h1 { font-family: var(--display); font-size: 28px; color: var(--white); letter-spacing: 3px; margin-bottom: 6px; }
+.connect-box p  { font-size: 12px; color: var(--text2); font-family: var(--mono); margin-bottom: 28px; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 11px; font-family: var(--mono); color: var(--accent); letter-spacing: 1px; margin-bottom: 6px; }
+.field input  {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border); color: var(--white);
+  padding: 10px 14px; font-family: var(--mono); font-size: 13px; outline: none;
+  transition: border-color .2s;
+}
+.field input:focus { border-color: var(--accent); }
+.btn-connect {
+  width: 100%; margin-top: 8px; padding: 12px; background: var(--accent); color: var(--white);
+  border: none; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: 3px;
+  cursor: pointer; transition: opacity .2s;
+}
+.btn-connect:hover { opacity: .85; }
+#connect-err { margin-top: 12px; color: var(--accent); font-size: 12px; font-family: var(--mono); display: none; }
+
+/* ── LAYOUT ── */
+#app { display: none; min-height: 100vh; }
+
+/* TOPBAR */
+.topbar {
+  height: 56px; background: var(--bg2); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 24px; gap: 16px; position: sticky; top: 0; z-index: 100;
+}
+.topbar-logo { font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--white); letter-spacing: 3px; flex: 1; }
+.topbar-logo span { color: var(--accent); }
+.topbar-status { font-family: var(--mono); font-size: 11px; color: var(--green); display: flex; align-items: center; gap: 6px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: blink 2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* BODY */
+.body-wrap { display: flex; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 220px; min-height: calc(100vh - 56px); background: var(--bg2);
+  border-right: 1px solid var(--border); padding: 20px 0; flex-shrink: 0;
+  position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto;
+}
+.nav-section { margin-bottom: 24px; }
+.nav-label { font-size: 10px; font-family: var(--mono); color: var(--text2); letter-spacing: 2px; padding: 0 20px 8px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 20px;
+  cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text3);
+  border-left: 2px solid transparent; transition: all .15s;
+}
+.nav-item:hover  { color: var(--white); background: var(--bg3); border-left-color: var(--border); }
+.nav-item.active { color: var(--white); background: var(--bg3); border-left-color: var(--accent); }
+.nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+/* MAIN */
+.main { flex: 1; padding: 28px; overflow-y: auto; }
+
+/* PAGE SECTIONS */
+.page { display: none; }
+.page.active { display: block; animation: fadeIn .25s; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+.page-header { margin-bottom: 24px; }
+.page-header h2 { font-family: var(--display); font-size: 26px; font-weight: 700; color: var(--white); letter-spacing: 2px; }
+.page-header p  { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+/* STATS CARDS */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-bottom: 28px; }
+.stat-card {
+  background: var(--bg2); border: 1px solid var(--border); padding: 20px 18px;
+  position: relative; overflow: hidden;
+}
+.stat-card::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
+.stat-card.green::after  { background: var(--green); }
+.stat-card.blue::after   { background: var(--blue); }
+.stat-card.orange::after { background: var(--accent2); }
+.stat-card.red::after    { background: var(--accent); }
+.stat-num  { font-family: var(--display); font-size: 36px; font-weight: 700; color: var(--white); line-height: 1; }
+.stat-label{ font-size: 11px; font-family: var(--mono); color: var(--text2); margin-top: 6px; letter-spacing: 1px; }
+
+/* TABLE */
+.table-wrap { background: var(--bg2); border: 1px solid var(--border); overflow: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl thead tr { background: var(--bg3); }
+.tbl th { padding: 11px 14px; text-align: left; font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--accent); font-weight: 400; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tbl td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl tr:hover td { background: var(--bg3); }
+.tbl .btn-sm {
+  padding: 3px 10px; font-size: 11px; font-family: var(--mono); cursor: pointer;
+  border: 1px solid; background: transparent; transition: all .15s;
+}
+.btn-del  { color: var(--accent);  border-color: var(--accent); }
+.btn-del:hover  { background: var(--accent);  color: var(--white); }
+.btn-edit { color: var(--blue);   border-color: var(--blue);   }
+.btn-edit:hover { background: var(--blue);   color: var(--white); }
+
+/* BADGE */
+.badge { display: inline-block; padding: 2px 8px; font-family: var(--mono); font-size: 10px; letter-spacing: 1px; }
+.badge-red    { background: rgba(230,57,70,.15);  color: var(--accent); border: 1px solid var(--accent); }
+.badge-green  { background: rgba(42,157,143,.15); color: var(--green);  border: 1px solid var(--green); }
+.badge-blue   { background: rgba(69,123,157,.15); color: var(--blue);   border: 1px solid var(--blue); }
+.badge-orange { background: rgba(244,162,97,.15); color: var(--accent2);border: 1px solid var(--accent2); }
+.badge-gray   { background: rgba(107,117,133,.15);color: var(--text2);  border: 1px solid var(--text2); }
+
+/* FORMS */
+.panel { background: var(--bg2); border: 1px solid var(--border); padding: 24px; margin-bottom: 20px; }
+.panel h3 { font-family: var(--display); font-size: 16px; font-weight: 600; color: var(--white); letter-spacing: 2px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group label { font-size: 10px; font-family: var(--mono); color: var(--accent); letter-spacing: 1px; }
+.form-group input, .form-group select, .form-group textarea {
+  background: var(--bg3); border: 1px solid var(--border); color: var(--white);
+  padding: 9px 12px; font-family: var(--sans); font-size: 13px; outline: none;
+  transition: border-color .2s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+.form-group select option { background: var(--bg3); }
+.form-group textarea { resize: vertical; min-height: 70px; }
+.btn-primary {
+  margin-top: 8px; padding: 10px 24px; background: var(--accent); color: var(--white);
+  border: none; font-family: var(--display); font-size: 14px; font-weight: 600; letter-spacing: 2px;
+  cursor: pointer; transition: opacity .2s;
+}
+.btn-primary:hover { opacity: .85; }
+.form-result { margin-top: 10px; padding: 10px 14px; font-family: var(--mono); font-size: 12px; display: none; }
+.form-result.ok  { background: rgba(42,157,143,.1); border: 1px solid var(--green); color: var(--green); }
+.form-result.bad { background: rgba(230,57,70,.1);  border: 1px solid var(--accent); color: var(--accent); }
+
+/* TABS */
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.tab {
+  padding: 9px 18px; font-size: 12px; font-family: var(--mono); cursor: pointer;
+  color: var(--text2); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all .15s;
+}
+.tab:hover  { color: var(--white); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ALERT CARD */
+.alert-card { background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--accent); padding: 14px 16px; margin-bottom: 10px; }
+.alert-card .alert-msg  { font-size: 13px; color: var(--white); }
+.alert-card .alert-meta { font-size: 11px; font-family: var(--mono); color: var(--text2); margin-top: 4px; }
+
+/* EMPTY STATE */
+.empty { padding: 40px; text-align: center; color: var(--text2); font-family: var(--mono); font-size: 13px; }
+
+/* SPINNER */
+.spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 500; display: none; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--bg2); border: 1px solid var(--border); padding: 28px; width: 420px; max-width: 95vw; position: relative; }
+.modal h3 { font-family: var(--display); font-size: 18px; color: var(--white); letter-spacing: 2px; margin-bottom: 18px; }
+.modal-close { position: absolute; top: 14px; right: 16px; background: none; border: none; color: var(--text2); cursor: pointer; font-size: 18px; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ CONNECTION SCREEN ═══════════════ -->
+<div id="connect-screen">
+  <div class="connect-box">
+    <h1>⚠ CMS</h1>
+    <p>CRIME MANAGEMENT SYSTEM — SECURE LOGIN</p>
+    <div class="field">
+      <label>MYSQL HOST</label>
+      <input id="db-host" value="localhost" placeholder="localhost">
+    </div>
+    <div class="field">
+      <label>USERNAME</label>
+      <input id="db-user" value="root" placeholder="root">
+    </div>
+    <div class="field">
+      <label>PASSWORD</label>
+      <input id="db-pass" type="password" placeholder="••••••••">
+    </div>
+    <button class="btn-connect" onclick="connect()">CONNECT TO DATABASE</button>
+    <div id="connect-err"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ MAIN APP ═══════════════ -->
+<div id="app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">CRIME <span>MGMT</span> SYSTEM</div>
+    <div class="topbar-status"><span class="dot"></span> DB CONNECTED</div>
+  </div>
+
+  <div class="body-wrap">
+    <!-- SIDEBAR -->
+    <nav class="sidebar">
+      <div class="nav-section">
+        <div class="nav-label">OVERVIEW</div>
+        <div class="nav-item active" onclick="showPage('dashboard')"><span class="nav-icon">📊</span> Dashboard</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">RECORDS</div>
+        <div class="nav-item" onclick="showPage('crimes')"><span class="nav-icon">🔍</span> Crimes</div>
+        <div class="nav-item" onclick="showPage('users')"><span class="nav-icon">👤</span> Users</div>
+        <div class="nav-item" onclick="showPage('stations')"><span class="nav-icon">🏢</span> Stations</div>
+        <div class="nav-item" onclick="showPage('suspects')"><span class="nav-icon">🎯</span> Suspects</div>
+        <div class="nav-item" onclick="showPage('fir')"><span class="nav-icon">📋</span> FIR Reports</div>
+        <div class="nav-item" onclick="showPage('evidence')"><span class="nav-icon">🗂</span> Evidence</div>
+        <div class="nav-item" onclick="showPage('logs')"><span class="nav-icon">📝</span> Inv. Logs</div>
+        <div class="nav-item" onclick="showPage('alerts')"><span class="nav-icon">🚨</span> Alerts</div>
+        <div class="nav-item" onclick="showPage('feedback')"><span class="nav-icon">💬</span> Feedback</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">OPERATIONS</div>
+        <div class="nav-item" onclick="showPage('insert')"><span class="nav-icon">➕</span> Add Records</div>
+        <div class="nav-item" onclick="showPage('update')"><span class="nav-icon">✏️</span> Update</div>
+        <div class="nav-item" onclick="showPage('procedure')"><span class="nav-icon">⚙️</span> File FIR</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">ANALYTICS</div>
+        <div class="nav-item" onclick="showPage('joins')"><span class="nav-icon">🔗</span> JOIN Queries</div>
+        <div class="nav-item" onclick="showPage('aggregates')"><span class="nav-icon">📈</span> Aggregates</div>
+        <div class="nav-item" onclick="showPage('subqueries')"><span class="nav-icon">🧮</span> Subqueries</div>
+        <div class="nav-item" onclick="showPage('search')"><span class="nav-icon">🔎</span> Search</div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">SCHEMA</div>
+        <div class="nav-item" onclick="showPage('schema')"><span class="nav-icon">🗄</span> Keys & Schema</div>
+        <div class="nav-item" onclick="showPage('triggers')"><span class="nav-icon">⚡</span> Triggers</div>
+      </div>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header">
+          <h2>DASHBOARD</h2>
+          <p>Real-time overview of the crime management system</p>
+        </div>
+        <div class="stats-grid" id="stats-grid"><div class="spinner"></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px">
+          <div class="panel">
+            <h3>CRIMES BY STATUS</h3>
+            <div id="status-chart"></div>
+          </div>
+          <div class="panel">
+            <h3>TOP CRIME TYPES</h3>
+            <div id="type-chart"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CRIMES VIEW -->
+      <div class="page" id="page-crimes">
+        <div class="page-header"><h2>CRIMES</h2><p>All reported crimes with status</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-crimes"><thead><tr><th>LOADING…</th></tr></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- USERS -->
+      <div class="page" id="page-users">
+        <div class="page-header"><h2>USERS</h2><p>Registered citizens, police officers, and admins</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-users"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- STATIONS -->
+      <div class="page" id="page-stations">
+        <div class="page-header"><h2>POLICE STATIONS</h2><p>Station directory</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-stations"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- SUSPECTS -->
+      <div class="page" id="page-suspects">
+        <div class="page-header"><h2>SUSPECTS</h2><p>Linked to crimes</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-suspects"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- FIR -->
+      <div class="page" id="page-fir">
+        <div class="page-header"><h2>FIR REPORTS</h2><p>Filed FIRs with officer details</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-fir"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- EVIDENCE -->
+      <div class="page" id="page-evidence">
+        <div class="page-header"><h2>EVIDENCE</h2><p>Files and documents attached to crimes</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-evidence"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="page" id="page-logs">
+        <div class="page-header"><h2>INVESTIGATION LOGS</h2><p>Officer updates per crime</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-logs"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="page" id="page-alerts">
+        <div class="page-header"><h2>EMERGENCY ALERTS</h2><p>Auto-generated when a crime is reported</p></div>
+        <div id="alert-list"><div class="spinner"></div></div>
+      </div>
+
+      <!-- FEEDBACK -->
+      <div class="page" id="page-feedback">
+        <div class="page-header"><h2>FEEDBACK</h2><p>Public feedback on the system</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-feedback"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- INSERT -->
+      <div class="page" id="page-insert">
+        <div class="page-header"><h2>ADD RECORDS</h2><p>Insert new data into the system</p></div>
+        <div class="tabs">
+          <div class="tab active" onclick="insTab(this,'ins-user')">USER</div>
+          <div class="tab" onclick="insTab(this,'ins-station')">STATION</div>
+          <div class="tab" onclick="insTab(this,'ins-crime')">CRIME</div>
+          <div class="tab" onclick="insTab(this,'ins-suspect')">SUSPECT</div>
+          <div class="tab" onclick="insTab(this,'ins-evidence')">EVIDENCE</div>
+          <div class="tab" onclick="insTab(this,'ins-log')">INV. LOG</div>
+          <div class="tab" onclick="insTab(this,'ins-feedback')">FEEDBACK</div>
+        </div>
+
+        <!-- User -->
+        <div class="ins-panel" id="ins-user">
+          <div class="panel"><h3>REGISTER USER</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>FULL NAME</label><input id="u-name" placeholder="Rahul Sharma"></div>
+              <div class="form-group"><label>EMAIL</label><input id="u-email" type="email"></div>
+              <div class="form-group"><label>PASSWORD</label><input id="u-pwd" type="password"></div>
+              <div class="form-group"><label>PHONE</label><input id="u-phone" placeholder="9876543210"></div>
+              <div class="form-group"><label>ROLE</label>
+                <select id="u-role"><option>Citizen</option><option>Police</option><option>Admin</option></select>
+              </div>
+            </div>
+            <button class="btn-primary" onclick="addUser()">REGISTER</button>
+            <div class="form-result" id="res-user"></div>
+          </div>
+        </div>
+
+        <!-- Station -->
+        <div class="ins-panel" id="ins-station" style="display:none">
+          <div class="panel"><h3>ADD POLICE STATION</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>STATION NAME</label><input id="s-name"></div>
+              <div class="form-group"><label>ADDRESS</label><input id="s-addr"></div>
+              <div class="form-group"><label>CITY</label><input id="s-city" value="Bangalore"></div>
+              <div class="form-group"><label>STATE</label><input id="s-state" value="Karnataka"></div>
+              <div class="form-group"><label>PINCODE</label><input id="s-pin"></div>
+              <div class="form-group"><label>CONTACT</label><input id="s-contact"></div>
+            </div>
+            <button class="btn-primary" onclick="addStation()">ADD STATION</button>
+            <div class="form-result" id="res-station"></div>
+          </div>
+        </div>
+
+        <!-- Crime -->
+        <div class="ins-panel" id="ins-crime" style="display:none">
+          <div class="panel"><h3>REPORT CRIME</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>TITLE</label><input id="c-title"></div>
+              <div class="form-group"><label>CRIME TYPE</label>
+                <select id="c-type"><option>Theft</option><option>Robbery</option><option>Cyber Crime</option><option>Burglary</option><option>Assault</option><option>Vehicle Theft</option><option>Other</option></select>
+              </div>
+              <div class="form-group"><label>LOCATION</label><input id="c-loc"></div>
+              <div class="form-group"><label>REPORTED BY (User_Id)</label><input id="c-rep" type="number"></div>
+              <div class="form-group"><label>ASSIGNED STATION (Id)</label><input id="c-stn" type="number"></div>
+              <div class="form-group" style="grid-column:1/-1"><label>DESCRIPTION</label><textarea id="c-desc"></textarea></div>
+            </div>
+            <button class="btn-primary" onclick="addCrime()">REPORT CRIME</button>
+            <div class="form-result" id="res-crime"></div>
+          </div>
+        </div>
+
+        <!-- Suspect -->
+        <div class="ins-panel" id="ins-suspect" style="display:none">
+          <div class="panel"><h3>ADD SUSPECT</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>CRIME ID</label><input id="sp-cid" type="number"></div>
+              <div class="form-group"><label>SUSPECT NAME</label><input id="sp-name"></div>
+              <div class="form-group"><label>AGE</label><input id="sp-age" type="number"></div>
+              <div class="form-group"><label>GENDER</label>
+                <select id="sp-gender"><option>Male</option><option>Female</option><option>Other</option></select>
+              </div>
+              <div class="form-group"><label>STATUS</label>
+                <select id="sp-status"><option>Wanted</option><option>Arrested</option><option>Released</option></select>
+              </div>
+              <div class="form-group"><label>ADDRESS</label><input id="sp-addr"></div>
+            </div>
+            <button class="btn-primary" onclick="addSuspect()">ADD SUSPECT</button>
+            <div class="form-result" id="res-suspect"></div>
+          </div>
+        </div>
+
+        <!-- Evidence -->
+        <div class="ins-panel" id="ins-evidence" style="display:none">
+          <div class="panel"><h3>ADD EVIDENCE</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>CRIME ID</label><input id="ev-cid" type="number"></div>
+              <div class="form-group"><label>FILE TYPE</label>
+                <select id="ev-ftype"><option>Image</option><option>Video</option><option>Document</option><option>Audio</option></select>
+              </div>
+              <div class="form-group"><label>FILE PATH</label><input id="ev-fpath" placeholder="evidence/file.jpg"></div>
+            </div>
+            <button class="btn-primary" onclick="addEvidence()">ADD EVIDENCE</button>
+            <div class="form-result" id="res-evidence"></div>
+          </div>
+        </div>
+
+        <!-- Log -->
+        <div class="ins-panel" id="ins-log" style="display:none">
+          <div class="panel"><h3>LOG INVESTIGATION UPDATE</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>CRIME ID</label><input id="l-cid" type="number"></div>
+              <div class="form-group"><label>OFFICER ID</label><input id="l-oid" type="number"></div>
+              <div class="form-group" style="grid-column:1/-1"><label>UPDATE TEXT</label><textarea id="l-txt"></textarea></div>
+            </div>
+            <button class="btn-primary" onclick="addLog()">SAVE LOG</button>
+            <div class="form-result" id="res-log"></div>
+          </div>
+        </div>
+
+        <!-- Feedback -->
+        <div class="ins-panel" id="ins-feedback" style="display:none">
+          <div class="panel"><h3>SUBMIT FEEDBACK</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>USER ID</label><input id="fb-uid" type="number"></div>
+              <div class="form-group" style="grid-column:1/-1"><label>MESSAGE</label><textarea id="fb-msg"></textarea></div>
+            </div>
+            <button class="btn-primary" onclick="addFeedback()">SUBMIT</button>
+            <div class="form-result" id="res-feedback"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UPDATE -->
+      <div class="page" id="page-update">
+        <div class="page-header"><h2>UPDATE RECORDS</h2><p>Modify existing records</p></div>
+        <div class="tabs">
+          <div class="tab active" onclick="updTab(this,'upd-crime')">CRIME STATUS</div>
+          <div class="tab" onclick="updTab(this,'upd-suspect')">SUSPECT STATUS</div>
+          <div class="tab" onclick="updTab(this,'upd-user')">USER</div>
+          <div class="tab" onclick="updTab(this,'upd-station')">STATION</div>
+        </div>
+
+        <div class="upd-panel" id="upd-crime">
+          <div class="panel"><h3>UPDATE CRIME STATUS</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>CRIME ID</label><input id="uc-id" type="number"></div>
+              <div class="form-group"><label>NEW STATUS</label>
+                <select id="uc-status"><option>Repoted</option><option>Investigating</option><option>Resolved</option></select>
+              </div>
+            </div>
+            <button class="btn-primary" onclick="updateCrimeStatus()">UPDATE</button>
+            <div class="form-result" id="res-ucrime"></div>
+          </div>
+        </div>
+
+        <div class="upd-panel" id="upd-suspect" style="display:none">
+          <div class="panel"><h3>UPDATE SUSPECT STATUS</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>SUSPECT ID</label><input id="us-id" type="number"></div>
+              <div class="form-group"><label>NEW STATUS</label>
+                <select id="us-status"><option>Wanted</option><option>Arrested</option><option>Released</option></select>
+              </div>
+            </div>
+            <button class="btn-primary" onclick="updateSuspectStatus()">UPDATE</button>
+            <div class="form-result" id="res-ususpect"></div>
+          </div>
+        </div>
+
+        <div class="upd-panel" id="upd-user" style="display:none">
+          <div class="panel"><h3>UPDATE USER</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>USER ID</label><input id="uu-id" type="number"></div>
+              <div class="form-group"><label>NEW PHONE (optional)</label><input id="uu-phone"></div>
+              <div class="form-group"><label>NEW PASSWORD (optional)</label><input id="uu-pwd" type="password"></div>
+            </div>
+            <button class="btn-primary" onclick="updateUser()">UPDATE</button>
+            <div class="form-result" id="res-uuser"></div>
+          </div>
+        </div>
+
+        <div class="upd-panel" id="upd-station" style="display:none">
+          <div class="panel"><h3>UPDATE STATION CONTACT</h3>
+            <div class="form-grid">
+              <div class="form-group"><label>STATION ID</label><input id="ust-id" type="number"></div>
+              <div class="form-group"><label>NEW CONTACT</label><input id="ust-contact"></div>
+            </div>
+            <button class="btn-primary" onclick="updateStation()">UPDATE</button>
+            <div class="form-result" id="res-ustation"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROCEDURE -->
+      <div class="page" id="page-procedure">
+        <div class="page-header"><h2>FILE FIR</h2><p>Stored procedure: sp_file_fir — auto-sets crime to Investigating</p></div>
+        <div class="panel"><h3>SP_FILE_FIR</h3>
+          <div class="form-grid">
+            <div class="form-group"><label>CRIME ID</label><input id="fir-cid" type="number"></div>
+            <div class="form-group"><label>FIR NUMBER (e.g. FIR2025)</label><input id="fir-num" placeholder="FIR2025"></div>
+            <div class="form-group"><label>OFFICER ID</label><input id="fir-oid" type="number"></div>
+          </div>
+          <button class="btn-primary" onclick="fileFIR()">FILE FIR</button>
+          <div class="form-result" id="res-fir"></div>
+        </div>
+      </div>
+
+      <!-- JOINS -->
+      <div class="page" id="page-joins">
+        <div class="page-header"><h2>JOIN QUERIES</h2><p>Multi-table joins</p></div>
+        <div class="tabs">
+          <div class="tab active" onclick="runJoin(1,this)">Crimes+Reporter+Station</div>
+          <div class="tab" onclick="runJoin(2,this)">FIR+Crime+Officer</div>
+          <div class="tab" onclick="runJoin(3,this)">Suspects+Crime</div>
+          <div class="tab" onclick="runJoin(4,this)">Users+Feedback (LEFT)</div>
+          <div class="tab" onclick="runJoin(5,this)">Evidence+Crime</div>
+          <div class="tab" onclick="runJoin(6,this)">Crimes+Logs (LEFT)</div>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="tbl-joins"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- AGGREGATES -->
+      <div class="page" id="page-aggregates">
+        <div class="page-header"><h2>AGGREGATE FUNCTIONS</h2><p>GROUP BY, COUNT, AVG, MAX, MIN, HAVING</p></div>
+        <div class="tabs">
+          <div class="tab active" onclick="runAgg(1,this)">By Crime Type</div>
+          <div class="tab" onclick="runAgg(2,this)">By Station</div>
+          <div class="tab" onclick="runAgg(3,this)">Avg Suspect Age</div>
+          <div class="tab" onclick="runAgg(4,this)">Max/Min Age</div>
+          <div class="tab" onclick="runAgg(5,this)">By Status</div>
+          <div class="tab" onclick="runAgg(6,this)">HAVING > 1</div>
+          <div class="tab" onclick="runAgg(7,this)">Evidence Count</div>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="tbl-agg"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- SUBQUERIES -->
+      <div class="page" id="page-subqueries">
+        <div class="page-header"><h2>SUBQUERIES</h2><p>NOT IN, IN, GROUP BY subqueries</p></div>
+        <div class="tabs">
+          <div class="tab active" onclick="runSub(1,this)">Crimes w/o FIR (NOT IN)</div>
+          <div class="tab" onclick="runSub(2,this)">Suspects in Investigating (IN)</div>
+          <div class="tab" onclick="runSub(3,this)">Officers by FIRs Filed</div>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="tbl-sub"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- SEARCH -->
+      <div class="page" id="page-search">
+        <div class="page-header"><h2>SEARCH CRIMES</h2><p>Search by title or location using LIKE</p></div>
+        <div class="panel">
+          <div class="form-grid">
+            <div class="form-group" style="grid-column:1/-1">
+              <label>KEYWORD</label>
+              <input id="search-kw" placeholder="e.g. theft, Bangalore, cyber..." onkeydown="if(event.key==='Enter')doSearch()">
+            </div>
+          </div>
+          <button class="btn-primary" onclick="doSearch()">SEARCH</button>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="tbl-search"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- SCHEMA -->
+      <div class="page" id="page-schema">
+        <div class="page-header"><h2>SCHEMA & KEYS</h2><p>Primary, foreign, and unique key information</p></div>
+        <div class="tabs">
+          <div class="tab active" onclick="loadSchema('pk',this)">PRIMARY KEYS</div>
+          <div class="tab" onclick="loadSchema('fk',this)">FOREIGN KEYS</div>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="tbl-schema"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <!-- TRIGGERS -->
+      <div class="page" id="page-triggers">
+        <div class="page-header"><h2>TRIGGERS</h2><p>Automatic database triggers</p></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-triggers"><thead></thead><tbody></tbody></table></div>
+        <div class="panel" style="margin-top:20px"><h3>HOW TO TEST</h3>
+          <p style="font-size:13px;color:var(--text);line-height:1.7">
+            <strong style="color:var(--accent)">trg_after_crime_insert</strong> — fires when you report a new crime under <em>Add Records → Crime</em>. An Emergency Alert is automatically created.<br><br>
+            <strong style="color:var(--accent)">trg_after_suspect_arrested</strong> — fires when you update a suspect's status to <em>Arrested</em> under <em>Update → Suspect Status</em>. An Investigation Log entry is auto-created.
+          </p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- UPDATE MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h3 id="modal-title">UPDATE</h3>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+const API = '';  // same origin
+
+// ── STATUS BADGE ─────────────────────────────────
+function statusBadge(s) {
+  const m = {
+    'Repoted':'badge-orange','Investigating':'badge-blue','Resolved':'badge-green',
+    'Wanted':'badge-red','Arrested':'badge-blue','Released':'badge-green',
+    'Citizen':'badge-gray','Police':'badge-blue','Admin':'badge-red'
+  };
+  return `<span class="badge ${m[s]||'badge-gray'}">${s||''}</span>`;
+}
+
+// ── TABLE RENDERER ────────────────────────────────
+function renderTable(tblId, rows, deleteFn) {
+  const tbl = document.getElementById(tblId);
+  if (!rows || !rows.length) {
+    tbl.innerHTML = '<thead></thead><tbody><tr><td class="empty">No records found</td></tr></tbody>';
+    return;
+  }
+  const keys = Object.keys(rows[0]);
+  tbl.querySelector('thead').innerHTML =
+    '<tr>' + keys.map(k => `<th>${k}</th>`).join('') + (deleteFn ? '<th>ACTION</th>' : '') + '</tr>';
+  tbl.querySelector('tbody').innerHTML = rows.map((r, i) =>
+    '<tr>' + keys.map(k => {
+      const v = r[k] ?? '';
+      if (k.toLowerCase().includes('status') || k.toLowerCase() === 'role') return `<td>${statusBadge(v)}</td>`;
+      return `<td>${v}</td>`;
+    }).join('') +
+    (deleteFn ? `<td><button class="btn-sm btn-del" onclick="${deleteFn}(${Object.values(r)[0]},this)">DELETE</button></td>` : '') +
+    '</tr>'
+  ).join('');
+}
+
+// ── CONNECTION ────────────────────────────────────
+async function connect() {
+  const host = document.getElementById('db-host').value;
+  const user = document.getElementById('db-user').value;
+  const pass = document.getElementById('db-pass').value;
+  const errEl = document.getElementById('connect-err');
+  errEl.style.display = 'none';
+  try {
+    const r = await fetch(`${API}/api/config`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({host, user, password: pass})
+    });
+    const d = await r.json();
+    if (d.ok) {
+      document.getElementById('connect-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      loadDashboard();
+    } else {
+      errEl.textContent = d.error; errEl.style.display = 'block';
+    }
+  } catch(e) {
+    errEl.textContent = 'Cannot reach server. Is Flask running?'; errEl.style.display = 'block';
+  }
+}
+
+// ── NAVIGATION ────────────────────────────────────
+const loaders = {
+  dashboard: loadDashboard, crimes: loadCrimes, users: loadUsers,
+  stations: loadStations, suspects: loadSuspects, fir: loadFIR,
+  evidence: loadEvidence, logs: loadLogs, alerts: loadAlerts,
+  feedback: loadFeedback, triggers: loadTriggers,
+  joins: () => runJoin(1, document.querySelector('#page-joins .tab')),
+  aggregates: () => runAgg(1, document.querySelector('#page-aggregates .tab')),
+  subqueries: () => runSub(1, document.querySelector('#page-subqueries .tab')),
+  schema: () => loadSchema('pk', document.querySelector('#page-schema .tab')),
+};
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (loaders[id]) loaders[id]();
+}
+
+// ── DASHBOARD ─────────────────────────────────────
+async function loadDashboard() {
+  const r = await fetch(`${API}/api/dashboard`);
+  const d = await r.json();
+  if (!d.ok) return;
+  const s = d.data;
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card red"><div class="stat-num">${s.total_crimes}</div><div class="stat-label">TOTAL CRIMES</div></div>
+    <div class="stat-card blue"><div class="stat-num">${s.total_firs}</div><div class="stat-label">FIRs FILED</div></div>
+    <div class="stat-card orange"><div class="stat-num">${s.wanted_suspects}</div><div class="stat-label">WANTED SUSPECTS</div></div>
+    <div class="stat-card green"><div class="stat-num">${s.total_users}</div><div class="stat-label">REGISTERED USERS</div></div>
+    <div class="stat-card blue"><div class="stat-num">${s.total_suspects}</div><div class="stat-label">TOTAL SUSPECTS</div></div>
+    <div class="stat-card red"><div class="stat-num">${s.total_alerts}</div><div class="stat-label">ALERTS</div></div>
+  `;
+  const sc = document.getElementById('status-chart');
+  const colors = {'Repoted':'#f4a261','Investigating':'#457b9d','Resolved':'#2a9d8f'};
+  const total = s.by_status.reduce((a,x) => a + x.cnt, 0) || 1;
+  sc.innerHTML = s.by_status.map(x => `
+    <div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;font-family:var(--mono);margin-bottom:4px">
+        <span>${statusBadge(x.Status)}</span><span style="color:var(--text2)">${x.cnt}</span>
+      </div>
+      <div style="background:var(--bg3);height:6px;border-radius:3px">
+        <div style="background:${colors[x.Status]||'#666'};width:${(x.cnt/total*100).toFixed(0)}%;height:100%;border-radius:3px;transition:width .5s"></div>
+      </div>
+    </div>`).join('');
+  const tc = document.getElementById('type-chart');
+  const mx = Math.max(...s.by_type.map(x=>x.cnt), 1);
+  tc.innerHTML = s.by_type.map(x => `
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="color:var(--text)">${x.Crime_Type}</span><span style="font-family:var(--mono);color:var(--text2)">${x.cnt}</span>
+      </div>
+      <div style="background:var(--bg3);height:6px;border-radius:3px">
+        <div style="background:var(--accent);width:${(x.cnt/mx*100).toFixed(0)}%;height:100%;border-radius:3px;transition:width .5s"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ── DATA LOADERS ──────────────────────────────────
+async function loadCrimes() {
+  const r = await fetch(`${API}/api/crimes`); const d = await r.json();
+  renderTable('tbl-crimes', d.data);
+}
+async function loadUsers() {
+  const r = await fetch(`${API}/api/users`); const d = await r.json();
+  renderTable('tbl-users', d.data);
+}
+async function loadStations() {
+  const r = await fetch(`${API}/api/stations`); const d = await r.json();
+  renderTable('tbl-stations', d.data);
+}
+async function loadSuspects() {
+  const r = await fetch(`${API}/api/suspects`); const d = await r.json();
+  renderTable('tbl-suspects', d.data);
+}
+async function loadFIR() {
+  const r = await fetch(`${API}/api/fir`); const d = await r.json();
+  renderTable('tbl-fir', d.data);
+}
+async function loadEvidence() {
+  const r = await fetch(`${API}/api/evidence`); const d = await r.json();
+  renderTable('tbl-evidence', d.data, 'delEvidence');
+}
+async function loadLogs() {
+  const r = await fetch(`${API}/api/logs`); const d = await r.json();
+  renderTable('tbl-logs', d.data, 'delLog');
+}
+async function loadAlerts() {
+  const r = await fetch(`${API}/api/alerts`); const d = await r.json();
+  const el = document.getElementById('alert-list');
+  if (!d.data || !d.data.length) { el.innerHTML = '<div class="empty">No alerts</div>'; return; }
+  el.innerHTML = d.data.map(a => `
+    <div class="alert-card">
+      <div class="alert-msg">🚨 ${a.Alert_Message}</div>
+      <div class="alert-meta">Crime #${a.Crime_Id} &nbsp;•&nbsp; ${a.Alert_Time}
+        <button class="btn-sm btn-del" style="margin-left:10px" onclick="delAlert(${a.Alert_Id},this)">DELETE</button>
+      </div>
+    </div>`).join('');
+}
+async function loadFeedback() {
+  const r = await fetch(`${API}/api/feedback`); const d = await r.json();
+  renderTable('tbl-feedback', d.data, 'delFeedback');
+}
+async function loadTriggers() {
+  const r = await fetch(`${API}/api/schema/triggers`); const d = await r.json();
+  renderTable('tbl-triggers', d.data);
+}
+
+// ── INSERT ────────────────────────────────────────
+function showResult(id, msg, ok) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.className = 'form-result ' + (ok ? 'ok' : 'bad');
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 4000);
+}
+async function post(url, body) {
+  const r = await fetch(API + url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  return r.json();
+}
+async function addUser() {
+  const d = await post('/api/users', {full_name: v('u-name'), email: v('u-email'), password: v('u-pwd'), phone: v('u-phone'), role: v('u-role')});
+  showResult('res-user', d.ok ? `✓ User added (ID: ${d.data.User_Id})` : `✗ ${d.error}`, d.ok);
+}
+async function addStation() {
+  const d = await post('/api/stations', {station_name: v('s-name'), address: v('s-addr'), city: v('s-city'), state: v('s-state'), pincode: v('s-pin'), contact: v('s-contact')});
+  showResult('res-station', d.ok ? `✓ Station added (ID: ${d.data.Station_Id})` : `✗ ${d.error}`, d.ok);
+}
+async function addCrime() {
+  const d = await post('/api/crimes', {title: v('c-title'), description: v('c-desc'), crime_type: v('c-type'), location: v('c-loc'), reported_by: v('c-rep'), assigned_station: v('c-stn')});
+  showResult('res-crime', d.ok ? `✓ Crime reported (ID: ${d.data.Crime_Id}). ${d.data.note}` : `✗ ${d.error}`, d.ok);
+}
+async function addSuspect() {
+  const d = await post('/api/suspects', {crime_id: v('sp-cid'), suspect_name: v('sp-name'), age: v('sp-age'), gender: v('sp-gender'), address: v('sp-addr'), status: v('sp-status')});
+  showResult('res-suspect', d.ok ? `✓ Suspect added (ID: ${d.data.Suspect_Id})` : `✗ ${d.error}`, d.ok);
+}
+async function addEvidence() {
+  const d = await post('/api/evidence', {crime_id: v('ev-cid'), file_type: v('ev-ftype'), file_path: v('ev-fpath')});
+  showResult('res-evidence', d.ok ? `✓ Evidence added (ID: ${d.data.Evidence_Id})` : `✗ ${d.error}`, d.ok);
+}
+async function addLog() {
+  const d = await post('/api/logs', {crime_id: v('l-cid'), officer_id: v('l-oid'), update_text: v('l-txt')});
+  showResult('res-log', d.ok ? `✓ Log saved (ID: ${d.data.Log_Id})` : `✗ ${d.error}`, d.ok);
+}
+async function addFeedback() {
+  const d = await post('/api/feedback', {user_id: v('fb-uid'), message: v('fb-msg')});
+  showResult('res-feedback', d.ok ? `✓ Feedback submitted (ID: ${d.data.Feedback_Id})` : `✗ ${d.error}`, d.ok);
+}
+
+// ── UPDATE ────────────────────────────────────────
+async function updateCrimeStatus() {
+  const r = await fetch(`${API}/api/crimes/${v('uc-id')}/status`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status: v('uc-status')})});
+  const d = await r.json();
+  showResult('res-ucrime', d.ok ? '✓ Crime status updated' : `✗ ${d.error}`, d.ok);
+}
+async function updateSuspectStatus() {
+  const r = await fetch(`${API}/api/suspects/${v('us-id')}/status`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status: v('us-status')})});
+  const d = await r.json();
+  showResult('res-ususpect', d.ok ? `✓ Updated. ${d.data.note||''}` : `✗ ${d.error}`, d.ok);
+}
+async function updateUser() {
+  const r = await fetch(`${API}/api/users/${v('uu-id')}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({phone: v('uu-phone'), password: v('uu-pwd')})});
+  const d = await r.json();
+  showResult('res-uuser', d.ok ? '✓ User updated' : `✗ ${d.error}`, d.ok);
+}
+async function updateStation() {
+  const r = await fetch(`${API}/api/stations/${v('ust-id')}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({contact: v('ust-contact')})});
+  const d = await r.json();
+  showResult('res-ustation', d.ok ? '✓ Station updated' : `✗ ${d.error}`, d.ok);
+}
+
+// ── DELETE ────────────────────────────────────────
+async function delEvidence(id, el) { if(!confirm('Delete evidence?')) return; await fetch(`${API}/api/evidence/${id}`, {method:'DELETE'}); el.closest('tr').remove(); }
+async function delLog(id, el)      { if(!confirm('Delete log?'))      return; await fetch(`${API}/api/logs/${id}`,     {method:'DELETE'}); el.closest('tr').remove(); }
+async function delFeedback(id, el) { if(!confirm('Delete feedback?')) return; await fetch(`${API}/api/feedback/${id}`, {method:'DELETE'}); el.closest('tr').remove(); }
+async function delAlert(id, el)    { if(!confirm('Delete alert?'))    return; await fetch(`${API}/api/alerts/${id}`,   {method:'DELETE'}); el.closest('.alert-card').remove(); }
+
+// ── FILE FIR ──────────────────────────────────────
+async function fileFIR() {
+  const d = await post('/api/fir/file', {crime_id: v('fir-cid'), fir_number: v('fir-num'), officer_id: v('fir-oid')});
+  showResult('res-fir', d.ok ? `✓ FIR filed (ID: ${d.data.fir_id}). ${d.data.note}` : `✗ ${d.error}`, d.ok);
+}
+
+// ── JOINS / AGGREGATES / SUBQUERIES ──────────────
+async function runJoin(n, el) {
+  setActiveTab(el, '#page-joins');
+  const r = await fetch(`${API}/api/joins/${n}`); const d = await r.json();
+  renderTable('tbl-joins', d.data);
+}
+async function runAgg(n, el) {
+  setActiveTab(el, '#page-aggregates');
+  const r = await fetch(`${API}/api/aggregates/${n}`); const d = await r.json();
+  renderTable('tbl-agg', d.data);
+}
+async function runSub(n, el) {
+  setActiveTab(el, '#page-subqueries');
+  const r = await fetch(`${API}/api/subqueries/${n}`); const d = await r.json();
+  renderTable('tbl-sub', d.data);
+}
+async function doSearch() {
+  const kw = document.getElementById('search-kw').value;
+  const r = await fetch(`${API}/api/search?q=${encodeURIComponent(kw)}`); const d = await r.json();
+  renderTable('tbl-search', d.data);
+}
+async function loadSchema(type, el) {
+  setActiveTab(el, '#page-schema');
+  const r = await fetch(`${API}/api/schema/${type}`); const d = await r.json();
+  renderTable('tbl-schema', d.data);
+}
+
+// ── HELPERS ───────────────────────────────────────
+function v(id) { return document.getElementById(id).value; }
+function setActiveTab(el, scope) {
+  document.querySelectorAll(scope + ' .tab').forEach(t => t.classList.remove('active'));
+  if (el) el.classList.add('active');
+}
+function insTab(el, panelId) {
+  document.querySelectorAll('.ins-panel').forEach(p => p.style.display = 'none');
+  document.getElementById(panelId).style.display = 'block';
+  setActiveTab(el, '#page-insert');
+}
+function updTab(el, panelId) {
+  document.querySelectorAll('.upd-panel').forEach(p => p.style.display = 'none');
+  document.getElementById(panelId).style.display = 'block';
+  setActiveTab(el, '#page-update');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+// auto-load joins/agg/sub on first visit
+window.addEventListener('load', () => {
+  // pre-load join 1
+  document.querySelector('#page-joins .tab').addEventListener('click', function(){}, {once:true});
+});
+</script>
+</body>
+</html>
